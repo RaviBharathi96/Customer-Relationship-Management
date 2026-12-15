@@ -1,0 +1,14 @@
+node_modules
+.next
+.data
+.env
+.env.*
+!.env.example
+coverage
+playwright-report
+test-results
+desktop/.build/
+desktop/.swiftpm/
+desktop/dist/
+/desktop/.build/
+.DS_Store

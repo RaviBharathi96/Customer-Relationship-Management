@@ -1,0 +1,72 @@
+/* Kinlo identity. Semantic success/warning/error colors remain distinct. */
+:root {
+  --brand: #4843A8;
+  --brand-hover: #373285;
+  --brand-accent: #B6A8E8;
+  --brand-soft: #EEECFA;
+  --ink: #252638;
+  --muted: #65677D;
+  --line: #E5E5EF;
+  --bg: #F8F9FC;
+  --green: var(--brand); /* legacy primary token; not a status color */
+}
+.kinlo-logo { display:block; width:100%; height:auto; }
+.logo { width:150px; max-width:100%; margin:0 9px 26px; }
+.auth-logo { width:210px; max-width:100%; margin-bottom:24px; }
+.primary { background:var(--brand); color:#fff; }
+.primary:hover { background:var(--brand-hover); }
+.secondary { border-color:var(--line); color:var(--brand); }
+.secondary:hover { background:var(--brand-soft); }
+.text-link, .link-button, .help-card a { color:var(--brand); }
+.text-link:hover, .link-button:hover { color:var(--brand-hover); }
+.nav { color:var(--muted); }
+.nav:hover, .nav.active { background:var(--brand-soft); color:var(--brand); }
+.nav b, .workspace-icon, .person-avatar, .count { background:var(--brand-soft); color:var(--brand); }
+.workspace { border-color:var(--line); }
+.workspace strong, .profile strong, td strong { color:var(--ink); }
+.workspace small, .profile small, .side-label, .section-kicker, .eyebrow { color:var(--muted); }
+.help-card { background:#F4F2FC; border-color:var(--line); }
+.help-icon { background:#E4DEF7; color:var(--brand); }
+.help-card p, .breadcrumb, .breadcrumb strong, .top-right { color:var(--muted); }
+.demo-pill { color:var(--brand); background:var(--brand-soft); }
+.demo-pill span { background:var(--brand); }
+.welcome p, .page-heading p, .card-head p, .form-card>p, .metric small { color:var(--muted); }
+.metric-top { color:#85859D; }
+.metric-icon.purple, .metric-icon.green { color:var(--brand); background:var(--brand-soft); }
+.company-link, .task-meta, .table-tools, .table-tools form, .search-big, td { color:var(--muted); }
+.muted, .empty, .back-link, .uncertainty { color:var(--muted); }
+.task, .activity, .simple-row, .timeline-item, .member-row, .search-result, td { border-color:#EDEDF4; }
+.task-meta .red, .red { color:#AF4D43!important; }
+.check { border-color:#BCBDD0; }
+.card-footer { background:#FAFAFD; border-color:var(--line); color:var(--muted); }
+.activity-icon { background:var(--brand-soft); color:var(--brand); }
+.activity p, .activity time, .attention-item small, .deal-row small { color:var(--muted); }
+.attention-item strong, .deal-row strong { color:var(--ink); }
+.attention-item, .deal-row { border-color:#EDEDF4; }
+.deal-row b { color:#4C4C69; }
+.ai-card { background:var(--brand-soft); border-color:#DED8F2; color:var(--brand-hover); }
+.ai-icon { background:#E0D8F5; color:var(--brand); }
+.ai-label, .ai-card p { color:#61558B; }
+.ai-decoration { color:#DFD7F3; pointer-events:none; }
+.ai-card>a { position:relative; z-index:1; }
+.lavender { background:var(--brand-soft); color:var(--brand); }
+.table-tools, .search-big, input, select, textarea { border-color:var(--line); }
+input, select, textarea { color:var(--ink); }
+input:focus, select:focus, textarea:focus { border-color:var(--brand); box-shadow:0 0 0 3px var(--brand-soft); }
+:where(a,button):focus-visible { outline:3px solid var(--brand-accent); outline-offset:3px; }
+label, .timeline-title span, .timeline-item small, .simple-row span small { color:var(--muted); }
+th { background:#F8F8FC; color:var(--muted); }
+.customer-cell small, .customer-heading p, .timeline-item p, .member-row p { color:var(--muted); }
+.notice { background:var(--brand-soft); border-color:#DFD9F2; color:#51477B; }
+.suggestion-type { color:var(--brand); }
+.confidence { color:var(--muted); }
+.evidence { background:#F7F5FD; border-left-color:var(--brand-accent); }
+.evidence strong, .evidence a { color:var(--brand); }
+.evidence p, .search-result p, .search-result small { color:var(--muted); }
+/* Success remains green; amber and red retain their deadline/error meanings. */
+.status { background:#E8F3EC; color:#356548; }
+.form-error { color:#AF3E40; }
+@media(max-width:650px) {
+  .logo { width:126px; margin:0 0 12px; }
+  .auth-logo { width:185px; }
+}

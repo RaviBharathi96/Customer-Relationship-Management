@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" fill="none" role="img" aria-labelledby="title">
+  <title id="title">Kinlo small-size symbol</title>
+  <g stroke="#4843A8" stroke-width="6" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M16 13V51M17 34L35 16C44 7 55 18 46 27L28 45C19 54 8 43 17 34Z"/>
+    <path d="M28 35L46 51"/>
+  </g>
+</svg>

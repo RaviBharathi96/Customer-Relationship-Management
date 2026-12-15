@@ -1,0 +1,38 @@
+{
+  "name": "crm",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "test": "node --test tests/*.test.js",
+    "dev": "next dev --hostname 127.0.0.1",
+    "build": "next build",
+    "desktop:build": "bash scripts/build-desktop.sh",
+    "start": "next start --hostname 127.0.0.1",
+    "db:migrate": "node scripts/migrate.js",
+    "db:seed": "node scripts/seed.js",
+    "db:import-json": "node scripts/import-json.js",
+    "test:e2e": "playwright test",
+    "db:claim-demo": "node scripts/claim-demo.js"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "module",
+  "dependencies": {
+    "better-auth": "^1.7.30",
+    "dotenv": "^18.0.10",
+    "lucide-react": "^1.92.0",
+    "next": "^16.5.1",
+    "nodemailer": "^10.6.7",
+    "pg": "^8.23.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.0",
+    "mailparser": "^3.15.5",
+    "smtp-server": "^3.21.12"
+  }
+}

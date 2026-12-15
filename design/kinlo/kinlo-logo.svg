@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="530" height="180" viewBox="0 0 530 180" fill="none" role="img" aria-labelledby="title desc">
+  <title id="title">Kinlo</title>
+  <desc id="desc">A rounded, interlocking-loop k symbol in indigo and lavender, with an original lowercase outlined kinlo wordmark.</desc>
+  <g stroke-linecap="round" stroke-linejoin="round">
+    <path d="M40 39V141" stroke="#4843A8" stroke-width="13"/>
+    <path d="M48 88L84 52C102 34 126 58 108 76L72 112C54 130 30 106 48 88Z" stroke="#4843A8" stroke-width="12"/>
+    <path d="M48 92L84 128C102 146 126 122 108 104L72 68C54 50 30 74 48 92Z" stroke="#B6A8E8" stroke-width="12"/>
+    <path d="M78 58L86 50" stroke="#4843A8" stroke-width="12"/>
+  </g>
+  <g transform="translate(4 0)" stroke="#4843A8" stroke-width="9" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M205 47V129M207 106L244 75M220 96L250 129"/>
+    <path d="M280 77V129"/>
+    <path d="M315 129V77M315 97C315 68 358 68 358 97V129"/>
+    <path d="M393 47V114Q393 129 407 129"/>
+    <path d="M438 103C438 67 488 67 488 103C488 139 438 139 438 103Z"/>
+  </g>
+  <circle cx="284" cy="51" r="5.5" fill="#4843A8"/>
+</svg>
