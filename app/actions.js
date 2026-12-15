@@ -2,7 +2,7 @@
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { requestContext } from '../lib/session.js';
-import { createForUser, analyzeForUser, reviewForUser, completeForUser, moveForUser, settingsForUser } from '../lib/access.js';
+import { createForUser, analyzeForUser, reviewForUser, completeForUser, moveForUser, settingsForUser, updateRelationshipForUser, archiveRelationshipForUser } from '../lib/access.js';
 
 const val=(form,key)=>String(form.get(key)||'').trim();
 const invalidate=()=>revalidatePath('/', 'layout');
@@ -15,6 +15,24 @@ export async function addCompany(form) {
 export async function addContact(form) {
   const {user,workspaceId}=await requestContext();
   await createForUser(user.id,workspaceId,'contacts',{companyId:val(form,'companyId')||null,name:val(form,'name'),email:val(form,'email'),title:val(form,'title')}); invalidate();
+}
+export async function editCustomer(form) {
+  const {user,workspaceId}=await requestContext();
+  const name=val(form,'name');
+  await updateRelationshipForUser(user.id,workspaceId,'companies',val(form,'id'),{name,industry:val(form,'industry'),website:val(form,'website'),status:val(form,'status'),tags:val(form,'tags'),initials:name.split(' ').map(x=>x[0]).join('').slice(0,2).toUpperCase()});
+  invalidate();
+}
+export async function editContact(form) {
+  const {user,workspaceId}=await requestContext();
+  await updateRelationshipForUser(user.id,workspaceId,'contacts',val(form,'id'),{name:val(form,'name'),email:val(form,'email'),title:val(form,'title'),companyId:val(form,'companyId')||null});
+  invalidate();
+}
+export async function archiveRelationship(form) {
+  const {user,workspaceId}=await requestContext();
+  const kind=val(form,'kind'), action=val(form,'decision');
+  if (!['archive','restore'].includes(action)) throw new Error('Unknown archive action');
+  await archiveRelationshipForUser(user.id,workspaceId,kind,val(form,'id'),action==='archive');
+  invalidate();
 }
 export async function addTimeline(form) {
   const {user,workspaceId}=await requestContext();

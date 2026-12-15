@@ -40,6 +40,12 @@ Expected permission-denial errors appear in the development server log during ad
 
 No live SMTP provider, hosted HTTPS/proxy configuration, Gmail account or paid AI provider was used. Docker is unavailable here, so Compose was not executed. Local SMTP testing does not verify live delivery, DNS or mailbox security. There has been no independent security assessment or real customer-data deployment.
 
-Before real-data rollout, complete database runtime least privilege/RLS defense in depth, deployment validation, verified live SMTP, automated encrypted backups/PITR and post-auth restore drills, monitoring/incident response, data deletion/export and security review. MFA, account-email changes and user deletion remain disabled/not implemented. Gmail, real AI, durable jobs, complete record editing/archiving, relationship summaries, drafting, Ask your CRM, pagination/SQL-backed search and TypeScript conversion remain product work.
+Before real-data rollout, complete database runtime least privilege/RLS defense in depth, deployment validation, verified live SMTP, automated encrypted backups/PITR and a drill on the actual deployment, monitoring/incident response, data deletion/export and security review. A separate local post-auth restore drill with fictional data passed (see [database operations](database-operations.md)). MFA, account-email changes and user deletion remain disabled/not implemented. Gmail, real AI, durable jobs, editing/archiving for other record types, relationship summaries, drafting, Ask your CRM, pagination/SQL-backed search and TypeScript conversion remain product work.
+
+## Follow-up workflow
+
+Today shows customers and leads past the workspace inactivity threshold, oldest first, and links directly to the conversation form. Customers without conversations start aging from their creation time; archived, inactive and former customers are excluded. A browser test simulates seven days of fictional conversations, changes the threshold and verifies a newly logged conversation clears the reminder. This exercise checks the workflow, not whether manual logging is a bottleneck in real use.
+
+Admins and members can edit customer and contact details, archive records from their active lists, and restore them from the archived views. Archiving is not deletion: it keeps history and links intact. Viewers cannot make these changes.
 
 The requested authentication/membership/role gate is implemented and regression-tested. This does not certify the entire application for production or imply regulatory compliance.

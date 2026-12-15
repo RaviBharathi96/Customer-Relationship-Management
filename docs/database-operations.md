@@ -35,6 +35,8 @@ docker compose exec -T postgres pg_restore -U relay -d relay_restore --no-owner 
 
 Change `DATABASE_URL` to the restored database in a separate local instance, run tests/smoke checks, and verify record counts, timeline/source links and approval history before considering the restore successful. Do not run seed/reset against restored customer data. Backups contain customer content: encrypt, restrict access, keep offsite copies, define retention and securely delete expired copies.
 
+A local post-auth drill used two disposable databases and fictional records only. A custom-format `pg_dump` restored with `pg_restore --exit-on-error`; row counts matched across all 18 tables. A fresh sign-in on the restored database worked with the restored password hash, and the admin membership, authenticated reviewer, and commitment-to-source links were intact. Both temporary databases and the dump were removed. This does not verify production backups or PITR.
+
 These are logical backup instructions. A production plan also needs scheduled backups with failure alerts, point-in-time recovery/WAL retention, recovery-time/recovery-point targets, restore drills, database and pool monitoring, and documented incident procedures. None of those services is configured automatically here.
 
 ## Destructive operations

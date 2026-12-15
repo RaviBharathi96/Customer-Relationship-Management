@@ -8,5 +8,5 @@ export default defineConfig({
   workers:1,
   use:{baseURL:'http://127.0.0.1:3100',trace:'retain-on-failure'},
   globalSetup:'./tests/browser/setup.js',
-  webServer:{command:'npm run dev -- --port 3100',url:'http://127.0.0.1:3100/api/health',reuseExistingServer:false,env:{DATABASE_URL:url,BETTER_AUTH_URL:'http://127.0.0.1:3100',AUTH_LOCAL_DEVELOPMENT:'true'},timeout:120000},
+  webServer:{command:'npm run dev -- --port 3100',url:'http://127.0.0.1:3100/api/health',reuseExistingServer:false,env:{CRM_E2E:'true',DATABASE_URL:url,BETTER_AUTH_URL:'http://127.0.0.1:3100',AUTH_LOCAL_DEVELOPMENT:'true'},timeout:120000},
 });

@@ -1,4 +1,5 @@
 export default {
+  distDir:process.env.CRM_E2E==='true'?'.next-e2e':'.next',
   // Server Function arguments and auth URLs may contain passwords, content or
   // verification/reset tokens. Never forward them to development logs.
   logging:{serverFunctions:false,incomingRequests:false,browserToTerminal:false},

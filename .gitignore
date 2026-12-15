@@ -1,5 +1,6 @@
 node_modules
 .next
+.next-e2e
 .data
 .env
 .env.*

@@ -66,6 +66,8 @@ th { background:#F8F8FC; color:var(--muted); }
 /* Success remains green; amber and red retain their deadline/error meanings. */
 .status { background:#E8F3EC; color:#356548; }
 .form-error { color:#AF3E40; }
+.follow-up-item > span:nth-child(2) { min-width:0; overflow-wrap:anywhere; }
+.follow-up-item .text-link { flex-shrink:0; }
 @media(max-width:650px) {
   .logo { width:126px; margin:0 0 12px; }
   .auth-logo { width:185px; }

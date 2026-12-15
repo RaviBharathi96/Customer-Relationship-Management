@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { pool, closeDatabase } from '../lib/db.js';
 import { migrate } from '../scripts/migrate.js';
-import { AccessDenied, createWorkspace, listWorkspaces, readForUser, createForUser, analyzeForUser, reviewForUser, completeForUser, moveForUser, settingsForUser, inviteMember, acceptInvitation, changeMember, revokeInvitation, withMembership } from '../lib/access.js';
+import { AccessDenied, createWorkspace, listWorkspaces, readForUser, createForUser, analyzeForUser, reviewForUser, completeForUser, moveForUser, settingsForUser, inviteMember, acceptInvitation, changeMember, revokeInvitation, withMembership, updateRelationshipForUser, archiveRelationshipForUser } from '../lib/access.js';
 
 const url=process.env.TEST_DATABASE_URL;
 if(!url || !new URL(url).pathname.endsWith('_test') || new URL(url).pathname===new URL(process.env.DATABASE_URL||url).pathname) throw new Error('Unsafe test database');
@@ -49,6 +49,28 @@ test('viewer can read but every record mutation and AI review is denied server-s
   await deny(completeForUser(viewer,workspace,'any-id'));
   await deny(moveForUser(viewer,workspace,'any-id','Won'));
   await deny(settingsForUser(viewer,workspace,{workspace:'Blocked',ai:false,inactivity:1}));
+});
+test('relationship edits and archive operations respect roles and workspace boundaries',async()=>{
+  const input={name:'Renamed relationship',status:'Active customer'};
+  for(const [kind,record,changes] of [
+    ['companies',company,input],
+    ['contacts',await createForUser(admin,workspace,'contacts',{companyId:company.id,name:'Original contact',email:'person@example.test'}),{name:'Renamed contact',email:'person@example.test',companyId:company.id}],
+  ]) {
+    await deny(updateRelationshipForUser(viewer,workspace,kind,record.id,changes));
+    await deny(archiveRelationshipForUser(viewer,workspace,kind,record.id,true));
+    await updateRelationshipForUser(outsider,other,kind,record.id,changes);
+    await archiveRelationshipForUser(outsider,other,kind,record.id,true);
+    const read=async()=>(await readForUser(member,workspace))[kind].find(r=>r.id===record.id);
+    assert.equal((await read()).name,record.name);
+    assert.equal((await read()).archivedAt,null);
+    await updateRelationshipForUser(member,workspace,kind,record.id,changes);
+    await archiveRelationshipForUser(member,workspace,kind,record.id,true);
+    assert.equal((await read()).name,changes.name);
+    assert.ok((await read()).archivedAt);
+    await archiveRelationshipForUser(member,workspace,kind,record.id,false);
+    assert.equal((await read()).archivedAt,null);
+  }
+  assert.equal((await readForUser(admin,workspace)).timeline[0].id,timeline.id);
 });
 test('members can edit but cannot manage settings, invitations, or membership',async()=>{
   const deal=await createForUser(member,workspace,'deals',{companyId:company.id,title:'Allowed'});
