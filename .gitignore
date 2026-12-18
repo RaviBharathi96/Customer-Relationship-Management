@@ -1,6 +1,7 @@
 node_modules
 .next
 .next-e2e
+.next-mail-preview
 .data
 .env
 .env.*
@@ -13,3 +14,7 @@ desktop/.swiftpm/
 desktop/dist/
 /desktop/.build/
 .DS_Store
+.secrets/
+backups/
+*.dump
+*.dump.age

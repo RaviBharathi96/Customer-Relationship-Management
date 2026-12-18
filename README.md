@@ -1,32 +1,51 @@
-# Relay
+# Kinlo — Customer Relationship Management
 
-A PostgreSQL-backed relationship CRM with authenticated accounts, isolated workspaces, admin/member/viewer roles, customers, contacts, conversation timelines, goals, commitments, a pipeline and a review-before-creation mock AI workflow.
+**Remember what you promised, who needs a follow-up, and why.** Kinlo is a relationship-first CRM for small teams. It connects customer conversations to the commitments that come out of them and puts the next action on a daily dashboard.
 
-**Security gate implemented:** database-backed authentication, workspace membership, and server-enforced roles now protect existing CRM screens and actions. This is not a claim of production certification. Read the remaining release blockers below before using real customer data.
+[Run locally](#fresh-local-setup-with-docker) · [macOS app](#native-macos-app) · [Deployment checklist](docs/production-deployment.md)
+
+## What makes Kinlo different?
+
+| Instead of relying on… | Kinlo gives you… |
+|---|---|
+| A pipeline stage to tell you what needs attention | A **Today** dashboard that shows overdue commitments and customers who haven’t been contacted within your team’s chosen threshold. Log a conversation and the inactivity reminder clears. |
+| A task with no context | A **source-linked commitment**. From a suggested follow-up, open the note it came from, edit the wording or due date, then approve or reject it. Nothing becomes a commitment without approval. |
+| Notes scattered across tools | A customer timeline that keeps notes, meetings, and manually logged email alongside contacts, goals, deals, and open commitments. |
+| A browser tab as the only interface | A **native SwiftUI macOS app** and a Next.js web app backed by the same accounts, workspaces, and server permissions. |
+
+### Try the core workflow
+
+1. Add a customer and log a note: “We will send the updated proposal.”
+2. Run mock analysis, then open **AI review**. Follow the source link before editing and approving the suggestion.
+3. Open **Today** to see and complete the commitment. To try inactivity reminders, change the threshold under **Settings** and look for an older relationship in the fictional sample workspace.
+
+**Project status:** A working local CRM with PostgreSQL, workspace roles, and web and macOS clients. The suggestion engine is a deterministic mock, not a live AI model. Gmail sync is not implemented, and no Gmail or AI provider receives customer content. A live deployment hasn’t been validated; use fictional data until the [production checks](docs/production-deployment.md) pass.
 
 ## Native macOS app
 
-Relay also runs as a SwiftUI app: no browser window or embedded web view. It uses the same accounts, workspaces, PostgreSQL records, and server-side permissions as the web client. The desktop build is for **local development on macOS 14+**, not an offline database, production deployment, or notarized installer. Use fictional data with the local backend.
+The SwiftUI app has no browser window or embedded web view. It uses the same accounts, workspaces and server permissions through the protected API, **never a direct database connection**. macOS 14+ and Swift 6 are required. Release builds support a configured cloud HTTPS API without a local server; the cloud backend itself is not deployed yet. Signing is currently ad-hoc, not a notarized installer. See [desktop security](docs/desktop-security.md).
 
 Build with Swift 6 (Xcode 16+ or equivalent Command Line Tools):
 
 ```sh
 npm ci
-npm run desktop:build
-open desktop/dist/Relay.app
+KINLO_DESKTOP_BUILD=debug npm run desktop:build
+open "desktop/dist/Kinlo Development.app"
+
+# For a release build, use your actual hosted backend origin:
+# KINLO_API_ORIGIN=https://YOUR-CONTROLLED-API-HOST npm run desktop:build
 ```
 
-Start the backend in a separate Terminal before signing in: ensure PostgreSQL is running, apply `npm run db:migrate`, then leave `npm run dev -- --port 3000` running. The app connects only to `http://127.0.0.1:3000`; `BETTER_AUTH_URL` in the local backend configuration must match. No browser tab is needed for normal desktop use. You can copy `desktop/dist/Relay.app` to `~/Applications` and launch it from Finder or Spotlight.
+For the debug build only, ensure PostgreSQL is running, apply `npm run db:migrate`, and run `npm run dev -- --port 3000` in a separate Terminal. Its default endpoint is `http://127.0.0.1:3000`, matching local `BETTER_AUTH_URL`; use fictional data. Release builds require a configured HTTPS origin and have no automatic localhost fallback or HTTP transport exceptions. Replace any older generated/installed Relay.app copies; source changes do not update them automatically.
 
 The desktop app supports signup/sign-in, workspace selection and creation, customer/contact/activity/commitment/deal/goal creation, commitment completion, deal stages, and reviewing mock AI suggestions. Sessions are in memory; sign in again after quitting. Use the web client for workspace administration (invitations, membership, or settings) and account recovery.
 
-## Run the backend and web client locally
+## Run with an existing local PostgreSQL server
 
-Node.js 24 and Homebrew PostgreSQL 17 are installed. PostgreSQL was started on loopback port 5432; `relay` and `relay_test` databases exist. Local database credentials and a generated auth secret are stored in ignored `.env.local` with restricted file permissions.
+Use Node.js 24 and PostgreSQL 17. Start PostgreSQL on loopback and configure the local environment and restricted roles as described in [database operations](docs/database-operations.md). For a new setup with Docker, use the [fresh install steps](#fresh-local-setup-with-docker).
 
 ```sh
-cd /Users/ravibharathi/Project/CRM
-npm install
+npm ci
 npm run db:migrate
 npm run dev
 ```
@@ -35,37 +54,22 @@ Open **http://127.0.0.1:3000/signup**. Register with a unique password of at lea
 
 Local email verification is explicitly disabled by `AUTH_LOCAL_DEVELOPMENT=true`. A visible notice explains this on signup/login. **Use fictional data in this mode.** Authentication refuses this mode with `NODE_ENV=production` or a non-loopback canonical URL.
 
-If PostgreSQL is stopped:
-
-```sh
-/opt/homebrew/opt/postgresql@17/bin/pg_ctl \
-  -D /opt/homebrew/var/postgresql@17 \
-  -l /tmp/relay-postgresql.log -o '-h 127.0.0.1 -p 5432' start
-```
-
-This server was started manually, not registered as a startup service. Homebrew's local authentication may default to `trust`; require SCRAM in `pg_hba.conf` before treating it as hardened.
-
-### Access your existing prototype workspace
-
-The old `.data/demo.json` was imported into PostgreSQL earlier; the file remains unchanged and is no longer read or written by the app. Its `local-demo` workspace is intentionally **not assigned automatically** to the first person who signs up. After registering, explicitly claim it from the local operator CLI:
-
-```sh
-npm run db:claim-demo -- your-registered-email@example.com
-```
-
-This command only runs in explicit local development, refuses a workspace that already has members, and writes an audit event. Return to `/onboarding` and select the workspace. The CLI never creates a password or account for you.
-
 ## Fresh local setup with Docker
 
-Requires Node.js 20.9+, npm and Docker Compose. Only run one PostgreSQL server on port 5432.
+Requires Node.js 24, npm and Docker Compose. Only run one PostgreSQL server on port 5432.
 
 ```sh
 npm ci
 cp .env.example .env
-# Edit .env: set your DB password/URLs and a freshly generated auth secret.
+# Set POSTGRES_PASSWORD and a fresh auth secret in .env.
 # Generate the auth secret with: openssl rand -hex 32
+# Configure .secrets/operator.env from ops/operator.env.example with
+# the owner/DBA URLs for this database; chmod 600 the file.
 docker compose up -d --wait
 npm run db:migrate
+npm run db:provision
+# Copy only generated DATABASE_URL and AUTH_DATABASE_URL from
+# .secrets/database.env into .env (not backup/operator credentials).
 npm run dev
 ```
 
@@ -82,6 +86,7 @@ Then register and create a workspace in the browser. `compose.yaml` publishes Po
 | Run mock analysis and approve/reject suggestions | Yes | Yes | No |
 | Change workspace/AI settings | Yes | No | No |
 | Invite, revoke invites, change roles, remove members | Yes | No | No |
+| Export workspace / password-confirmed workspace deletion | Yes | No | No |
 
 In **Settings**, administrators invite teammates and manage roles. Invitations expire after seven days, are email-bound and single-use, and are stored as hashes. They cannot silently increase an existing member's role. Role changes are explicit and audited. The last admin cannot be removed or demoted, including under concurrent requests.
 
@@ -91,17 +96,6 @@ Workspace selection is an HttpOnly cookie but **not authorization**: membership 
 
 Sign out from the sidebar, mobile workspace bar, onboarding or Settings. Sign-out revokes the backing session, not just the cookie. The unauthenticated demo bypass and browser-accessible reset were removed. `RELAY_LOCAL_DEMO` is now used only by optional legacy CLI seed/import tools.
 
-## Verify the CRM workflow
-
-1. Add a customer and contact.
-2. Add a note containing “We will send the updated proposal.”
-3. Analyze it with mock AI, then open AI review.
-4. Follow the source link, edit the suggestion, set an optional due date and approve.
-5. Find the commitment on the customer page and Today; complete it.
-6. Add a deal and save a stage change.
-
-The mock copies a sentence containing `will`, `send`, `follow up`, `share`, `prepare` or `schedule`. It is not real model reasoning and does not infer owners/dates. No customer content is sent to an external AI provider. No customer email is sent.
-
 ## Tests and build
 
 Create a separate disposable database ending in `_test` and set `TEST_DATABASE_URL`. For Compose:
@@ -109,6 +103,8 @@ Create a separate disposable database ending in `_test` and set `TEST_DATABASE_U
 ```sh
 docker compose exec postgres createdb -U relay -O relay relay_test
 ```
+
+Migrate/provision that test database with its owner URL using the operator instructions in [database operations](docs/database-operations.md), then set `TEST_RUNTIME_DATABASE_URL` and `TEST_AUTH_DATABASE_URL` to its distinct generated logins. Browser tests reject owner-only fallback and verify restricted privileges.
 
 Then:
 
@@ -128,23 +124,24 @@ npm run build
 
 Set `AUTH_LOCAL_DEVELOPMENT=false`, a long unique `BETTER_AUTH_SECRET`, canonical `BETTER_AUTH_URL=https://your-domain`, authenticated TLS `SMTP_URL`, and `MAIL_FROM`. Configure the email domain's SPF/DKIM/DMARC and provider delivery monitoring. Verification email is required before sign-in; password recovery is available at `/forgot-password`. Reset links expire according to Better Auth's defaults and are single-use; successful password reset revokes existing sessions.
 
-Use `npm run build` then `npm start` behind an HTTPS reverse proxy. The npm start command still binds to loopback. Configure trusted proxy/IP handling and edge rate limits for your deployment; do not blindly trust forwarded headers. Local mode is intentionally rejected by `npm start` because Next runs it with `NODE_ENV=production`.
+Use the [production deployment runbook](docs/production-deployment.md). `npm start` now refuses unsafe production configuration and validates separate restricted DB roles, all 13 RLS tables and authenticated TLS SMTP before launching. The ingress requires a strong shared proxy token and canonical forwarded HTTPS host/IP; responses get nonce CSP/HSTS. Direct binding defaults to loopback. Production Compose/Caddy and backup templates are under `ops/`; Docker execution and public deployment remain unverified.
 
 SMTP verification and recovery were tested with a local test server, **not a live email provider**. Hosted HTTPS, production proxy behavior and deployment infrastructure have not been verified. Do not regard these commands alone as a production rollout plan.
 
 ## Architecture and operations
 
+- [GitHub setup and contribution workflow](docs/github.md)
 - [Architecture](docs/architecture.md)
 - [Security gate and threat boundaries](docs/security.md)
 - [Database backup/restore](docs/database-operations.md)
 - [Verification report](docs/implementation-report.md)
+- [Production deployment gates](docs/production-deployment.md)
+- [Installed-app security](docs/desktop-security.md)
 
 PostgreSQL migrations are applied explicitly, never at application startup. `pg` parameterized SQL is used instead of an ORM to keep composite foreign keys and locking visible. There is no JSON fallback.
 
 ## Remaining release blockers
 
-Production database least-privilege/RLS defense-in-depth, verified TLS/proxy configuration, automated encrypted backups/PITR and restore drills, observability/alerting, independent security review, and complete data deletion/export workflows remain. MFA, account-email changes and user deletion are not enabled. Account recovery depends on configured SMTP; there is no unsafe local password-reset shortcut.
+Live SMTP delivery, hosted HTTPS/proxy acceptance tests, offsite backup/key custody, production PITR/restore drills, observability/alerts and independent security review remain. Restricted runtime/auth roles, RLS, local daily encrypted backups and a post-auth/RLS restore drill are implemented/tested. Admin workspace export and password-confirmed deletion are implemented; deletion/retention reconciliation across old backups still needs an operational policy. MFA, account-email changes and user deletion are not enabled. Account recovery depends on configured SMTP; there is no unsafe local password-reset shortcut.
 
-Product work still pending: durable background jobs, Gmail OAuth/sync/token encryption, real AI provider abstraction, relationship summaries, reply drafting, Ask your CRM, complete editing/archiving, pagination/SQL-backed search, and TypeScript conversion. The inactivity preference is stored but not yet used by dashboard alerts. The UI still loads a scoped workspace snapshot rather than paginated records.
-
-Gmail has no implemented OAuth callback or live credentials configuration yet. No regulatory compliance or production-readiness certification is claimed.
+Product work still pending: Gmail integration, a real AI provider, durable background jobs, relationship summaries, reply drafting, Ask your CRM, and paginated SQL search. Customer and contact editing, archiving, and restoration are available in the web app. The UI still loads a workspace snapshot rather than paginated records. No regulatory compliance or production-readiness certification is claimed.

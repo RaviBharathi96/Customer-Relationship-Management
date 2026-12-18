@@ -1,0 +1,57 @@
+# Requires provisioned external TLS PostgreSQL, real SMTP, DNS and protected env
+# files. Not a production-completion claim; validate this on your chosen host.
+services:
+  app:
+    build:
+      context: ..
+    restart: unless-stopped
+    env_file: ../.secrets/production-web.env
+    expose: ["3000"]
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /app/.next/cache:uid=1000,gid=1000
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    networks: [private]
+  ingress:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    env_file: ../.secrets/production-ingress.env
+    ports: ["80:80", "443:443", "443:443/udp"]
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      app:
+        condition: service_healthy
+    networks: [private]
+  backup:
+    build:
+      context: ..
+      dockerfile: ops/backup.Dockerfile
+    restart: unless-stopped
+    env_file: ../.secrets/production-backup.env
+    secrets: [backup_password]
+    volumes:
+      # Mount an encrypted/offsite-backed filesystem here, not the app volume.
+      - ${KINLO_BACKUP_HOST_DIR:?Set an offsite-backed backup directory}:/backups
+    environment:
+      BACKUP_DIR: /backups
+      PGPASSWORD_FILE: /run/secrets/backup_password
+    security_opt: [no-new-privileges:true]
+    networks: [private]
+networks:
+  private:
+volumes:
+  caddy_data:
+  caddy_config:
+secrets:
+  backup_password:
+    file: ../.secrets/production-backup-password

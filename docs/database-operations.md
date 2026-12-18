@@ -1,48 +1,73 @@
 # Database operations
 
-## Configuration and migrations
+## Credential boundaries
 
-The application requires `DATABASE_URL`. CLI tools read `.env.local` then `.env`; explicit process environment wins. Use PostgreSQL 17+ and a non-superuser database owner for local migrations. A hosted installation should separate a migration owner from a runtime role with only necessary DML grants. Do not give runtime roles superuser or role-creation privileges.
+The web app uses `DATABASE_URL` (CRM runtime) and `AUTH_DATABASE_URL` (Better Auth). These are different non-owner logins. Runtime cannot read password/session tables; auth cannot read CRM tables. Neither can create schema objects or bypass RLS.
 
-```sh
-npm run db:migrate
-```
+Keep `MIGRATION_DATABASE_URL` and `PROVISION_DATABASE_URL` only in mode-0600 `.secrets/operator.env`, not the web environment. See `ops/operator.env.example`. `npm run db:migrate` explicitly loads this operator file. Migrations are checksummed, transactional and advisory-locked; do not edit applied migrations.
 
-Migrations execute transactionally under a database advisory lock and are recorded with checksums. A failed batch is rolled back; previously applied migration files must not be changed. Review and back up before applying new migrations to important data. There is no automatic schema migration at app startup.
+Provision after migrations with `npm run db:provision`. The DBA connection must be allowed to create roles and grant BYPASSRLS to the SELECT-only backup role. Some managed providers require a separate DBA procedure; do not solve this by granting the web app elevated rights. Provisioning writes mode-0600 `.secrets/database.env` and **rotates passwords every run**. Update runtime, auth and backup secret consumers together, then restart their processes. Do not copy the backup credential into the web environment.
 
-Connection strings for remote databases must use certificate-verified TLS. Configure a trusted CA with your PostgreSQL provider and `pg`; never use `rejectUnauthorized:false` as a production shortcut. Local Compose uses loopback without TLS. Encrypt database disks and backups separately.
+For a disposable database ending `_test`, migrate with its owner URL, then provision with `MIGRATION_DATABASE_URL` set to that test owner URL and `PROVISION_OUTPUT=.secrets/test-database.env`. Copy the generated runtime/auth URLs to `TEST_RUNTIME_DATABASE_URL` / `TEST_AUTH_DATABASE_URL`; `TEST_DATABASE_URL` is the test-only owner for migrations/cleanup. Browser tests refuse owner-only fallback and verify actual restricted privileges before running. Never run tests against production or concurrently against the same test DB.
 
-## Local backup/restore (PostgreSQL client tools)
+## Local configuration verified
 
-Use `PGSERVICE`/`.pgpass` or a secret manager rather than putting credentials directly on command lines. The following assumes `PGHOST`, `PGPORT`, `PGUSER`, `PGDATABASE` and password authentication are configured for your current database. Node's env files are not automatically loaded by shell/PostgreSQL tools.
+Local PostgreSQL 17 serves only loopback. `relay` and `relay_test` now require SCRAM password authentication for TCP loopback; an incorrect password was rejected. The targeted rules are at the top of `/opt/homebrew/var/postgresql@17/pg_hba.conf`; a prior copy is in ignored `.secrets/pg_hba.before-kinlo.conf`. Other databases' rules were not changed. Unix-socket administration remains a trusted local-operator boundary, not a hardened shared-host deployment.
 
-```sh
-umask 077
-pg_dump --format=custom --file=relay-backup.dump
-# Restore into a NEW, EMPTY database; never overwrite the only copy.
-createdb -O "$PGUSER" relay_restore
-pg_restore --no-owner --no-acl --exit-on-error --dbname=relay_restore relay-backup.dump
-```
+Local connections are not TLS. Production startup requires certificate-verified TLS (`sslmode=verify-full`) for both web logins; provision/backup connections must also use verified TLS on a real host. Never disable certificate verification. Database disk encryption and provider access controls are separate deployment requirements.
 
-For the development Compose service (do not print passwords):
+## Encrypted backups
+
+`ops/backup.sh` streams `pg_dump --format=custom --no-owner --no-acl` directly through age encryption. No plaintext dump file is created. It atomically publishes ciphertext, uses restrictive permissions, updates `last-success.txt`, and only then removes completed ciphertext older than the configured retention. It uses a SELECT-only, BYPASSRLS backup login, never the runtime login. The recipient is a **public** age recipient; the backup job does not need the private recovery key.
+
+Local setup is already present in ignored `.secrets/backup.env`, with a 14-day retention and output under ignored `backups/`. Run:
 
 ```sh
-umask 077
-docker compose exec -T postgres pg_dump -U relay -d relay -Fc > relay-backup.dump
-docker compose exec postgres createdb -U relay -O relay relay_restore
-docker compose exec -T postgres pg_restore -U relay -d relay_restore --no-owner --no-acl --exit-on-error < relay-backup.dump
+npm run backup
+# Inspect scheduling status; this command does not display credentials.
+launchctl print gui/$(id -u)/com.kinlo.backup
 ```
 
-Change `DATABASE_URL` to the restored database in a separate local instance, run tests/smoke checks, and verify record counts, timeline/source links and approval history before considering the restore successful. Do not run seed/reset against restored customer data. Backups contain customer content: encrypt, restrict access, keep offsite copies, define retention and securely delete expired copies.
+The installed user LaunchAgent runs at load and every 86,400 seconds while the user session/machine is available. Its initial run exited 0. Logs are in `.secrets/backup-status.log`; the installer is `npm run backup:install-local`. To uninstall:
 
-A local post-auth drill used two disposable databases and fictional records only. A custom-format `pg_dump` restored with `pg_restore --exit-on-error`; row counts matched across all 18 tables. A fresh sign-in on the restored database worked with the restored password hash, and the admin membership, authenticated reviewer, and commitment-to-source links were intact. Both temporary databases and the dump were removed. This does not verify production backups or PITR.
+```sh
+launchctl bootout gui/$(id -u) "$HOME/Library/LaunchAgents/com.kinlo.backup.plist"
+rm "$HOME/Library/LaunchAgents/com.kinlo.backup.plist"
+```
 
-These are logical backup instructions. A production plan also needs scheduled backups with failure alerts, point-in-time recovery/WAL retention, recovery-time/recovery-point targets, restore drills, database and pool monitoring, and documented incident procedures. None of those services is configured automatically here.
+**This is local automation, not offsite protection or a guaranteed production recovery objective.** The current recovery identity is `.secrets/backup-identity.txt` (mode 0600). Securely escrow it offline/offsite and test retrieval. Losing this machine and its only key copy makes these backups unrecoverable. Never commit or paste this key into chat/logs. Back up the deployment secrets separately in an access-controlled recovery vault.
 
-## Destructive operations
+`ops/compose.production.yaml` includes a daily encrypted-backup service using `ops/backup.Dockerfile`. Supply its own env/password file, public recipient and an offsite-backed host directory writable by the container's postgres user. The health check fails when the last success is older than 26 hours; connect it to external alerting. Docker/offsite replication and alerts have not been exercised here. Logical daily backups do not provide PITR; configure managed PostgreSQL PITR/WAL retention and test it before promising a tighter RPO.
 
-- `db:seed` and `db:import-json` refuse an existing workspace; they do not overwrite it.
-- The HTTP/UI demo reset has been removed. New sample data can be loaded only when creating a new authorized workspace. Legacy `db:seed`/`db:import-json` require CLI access and `RELAY_LOCAL_DEMO=true`; imported data remains unassigned until explicitly claimed by the local operator.
-- Auth sessions, account password hashes, verification data and memberships are included in database backups. Treat these backups as authentication secrets, not just customer records. Restoring an old backup may revive sessions/memberships; plan session revocation and membership reconciliation as part of incident recovery.
-- `docker compose down -v` removes the entire development database volume.
-- The legacy `.data/demo.json` is not kept in sync. It is an archival input only, not a backup of new writes.
+## Restore and recovery drill
+
+Never restore over the only database. Keep restored targets offline until sanitization, membership reconciliation, privilege provisioning and application smoke tests finish. Restore using a trusted operator, not runtime/auth/backup credentials.
+
+The local encrypted drill creates a uniquely named temporary DB and drops it afterward:
+
+```sh
+RESTORE_AGE_IDENTITY="$PWD/.secrets/backup-identity.txt" \
+  npm run backup:restore-check -- backups/CHOSEN-FILE.dump.age
+```
+
+It uses `.secrets/operator.env` and `.secrets/backup.env`. Run against a quiescent source or known snapshot: it compares the current source counts against the chosen backup. A later write can legitimately cause a mismatch. `PG_BIN_DIR` can override the PostgreSQL client-tool directory.
+
+For a real recovery, create a NEW EMPTY database, set libpq connection variables (`PGHOST`, `PGPORT`, `PGDATABASE`, `PGUSER`, protected `PGPASSWORD_FILE`, `PGSSLMODE=verify-full` and any CA path), then run:
+
+```sh
+RESTORE_CONFIRM_DATABASE="$PGDATABASE" \
+RESTORE_AGE_IDENTITY=/protected/offline-recovery-identity \
+  bash ops/restore.sh /protected/CHOSEN-FILE.dump.age
+```
+
+The script requires exact target confirmation, refuses a nonempty public schema, streams decryption into transactional `pg_restore`, clears all restored sessions/verification links, revokes unused invitations and PUBLIC privileges. A failed command is not a usable recovery. Reconcile deleted users/workspaces and revoked memberships against an independently retained deletion/revocation ledger; old backups can otherwise resurrect old data/permissions. Re-run role provisioning for the target, distribute its newly rotated secrets, and verify real login, tenant boundaries, role denial, export/deletion and backup scheduling before enabling traffic. Never use old sessions as a recovery shortcut.
+
+**Verified local drill:** 17 non-ephemeral table counts matched; 13 RLS-enabled tables and validated constraints were present; sessions/recovery links were empty. This tested the current auth/RLS schema with fictional data, not a production disaster, offsite-key retrieval, PITR or recovery-time commitment.
+
+## Deletion and retention
+
+Settings provides an admin-only workspace JSON export and password-confirmed whole-workspace deletion. Deletion requires the exact workspace name, a fresh password check, a durable retry budget and a final locked admin check. Cascades remove its CRM records/memberships/invitations/audit history. Migration `005_enforce_deletion_audit.sql` makes PostgreSQL write the minimal actor ID/target ID/timestamp event in the same transaction as every workspace row deletion. Unscoped operator deletes identify the database login; the web role cannot write the ledger directly. No message bodies, names, passwords or tokens are recorded there. Accounts/other workspaces are not deleted.
+
+For the `005` rollout, back up first and stop or drain the old app before migrating. Start the updated app only after the migration; the old deletion handler writes to the ledger directly and is incompatible with the new permissions. Verify with a disposable workspace, not an existing customer workspace.
+
+Existing encrypted backups retain their old data until retention expires. Legal retention, deletion-ledger retention, account erasure, offsite expiry and recovery reconciliation need an operator policy. Account deletion is not yet implemented. Never describe workspace deletion as immediate erasure from every backup.

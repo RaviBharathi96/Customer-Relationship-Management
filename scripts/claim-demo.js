@@ -1,8 +1,9 @@
-import { transaction, closeDatabase } from '../lib/db.js';
+import { transaction, closeDatabase, useOperatorDatabase } from '../lib/db.js';
 import { z } from 'zod';
 
 // Explicit local operator action, never exposed through an HTTP endpoint.
 try {
+  useOperatorDatabase();
   if(process.env.AUTH_LOCAL_DEVELOPMENT!=='true' || process.env.NODE_ENV==='production') throw new Error('Local development only');
   const email=z.email().parse(process.argv[2]).toLowerCase();
   await transaction(async db=>{

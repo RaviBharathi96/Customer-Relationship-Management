@@ -2,7 +2,7 @@ import SwiftUI
 
 @main struct RelayApp: App {
     var body: some Scene {
-        Window("Relay", id: "main") {
+        Window("Kinlo", id: "main") {
             RootView().frame(minWidth: 780, minHeight: 540)
         }
         .defaultSize(width: 1100, height: 720)
@@ -74,7 +74,8 @@ enum SectionKind: String, CaseIterable, Identifiable {
     }
 
     func signOut() async {
-        await run { try await api.signOut(); clearSession() }
+        // Always clear local data/cookies, even if server revocation is offline.
+        await run { defer { clearSession() }; try await api.signOut() }
     }
 
     func select(_ id: String) async {
@@ -120,6 +121,7 @@ enum SectionKind: String, CaseIterable, Identifiable {
     }
 
     private func clearSession() {
+        api.clearLocalSession()
         data = nil
         workspaceID = nil
         profile = nil
@@ -137,7 +139,7 @@ enum SectionKind: String, CaseIterable, Identifiable {
             if failure.status == 403 && clearOnUnauthorized { data = nil }
             error = failure.localizedDescription
         } catch let failure as URLError where [.cannotConnectToHost, .networkConnectionLost, .timedOut, .notConnectedToInternet].contains(failure.code) {
-            error = "Could not reach Relay at 127.0.0.1:3000. Start the local backend with npm run dev."
+            error = "Could not reach the Kinlo service. Check your connection. If you signed out, local data was cleared, but server-side session revocation could not be confirmed."
         } catch {
             self.error = error.localizedDescription
         }
@@ -167,15 +169,20 @@ struct SignInView: View {
         VStack(alignment: .leading, spacing: 16) {
             Image(systemName: "person.2.circle.fill")
                 .font(.system(size: 42)).foregroundStyle(Color.accentColor)
-            Text("Relay").font(.largeTitle.bold())
+            Text("Kinlo").font(.largeTitle.bold())
             Text(registering ? "Create your CRM account" : "Sign in to your CRM workspace")
                 .foregroundStyle(.secondary)
             if registering { TextField("Your name", text: $name) }
             TextField("Email", text: $email)
             SecureField("Password", text: $password)
             if registering { Text("Use a unique password of at least 12 characters.").font(.caption) }
-            Text("Local development only. Email verification may be disabled; use fictional data.")
+            #if DEBUG
+            Text("Development build. Email verification may be disabled; use fictional data.")
                 .font(.caption).foregroundStyle(.secondary)
+            #else
+            Text("Your connection uses HTTPS. Email verification is required by the production service.")
+                .font(.caption).foregroundStyle(.secondary)
+            #endif
             if let error = model.error { Text(error).foregroundStyle(.red) }
             if let message = model.message { Text(message).foregroundStyle(.secondary) }
             HStack {

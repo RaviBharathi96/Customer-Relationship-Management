@@ -8,6 +8,11 @@ const userIds=[];
 test.beforeEach(async({page})=>{
   const user=await register(page,'Browser account manager');userIds.push(user.id);
   await createWorkspaceUI(page,'Browser CRM workspace',true);
+  await expect(page).toHaveTitle('Kinlo — Relationships, remembered.');
+  const logo=page.getByRole('img',{name:'Kinlo',exact:true});
+  await expect(logo).toBeVisible();
+  expect(await logo.evaluate(img=>img.complete&&img.naturalWidth>0)).toBeTruthy();
+  expect(await page.locator('.primary').first().evaluate(el=>getComputedStyle(el).backgroundColor)).toBe('rgb(72, 67, 168)');
 });
 test.afterAll(async()=>{await cleanupUsers(userIds);});
 test('customer → conversation → analyze → review → approve → Today',async({page})=>{

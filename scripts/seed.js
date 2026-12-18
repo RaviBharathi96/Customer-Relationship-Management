@@ -1,8 +1,9 @@
 import { seed } from '../lib/demo-data.js';
-import { localWorkspace, closeDatabase } from '../lib/db.js';
+import { localWorkspace, closeDatabase, useOperatorDatabase } from '../lib/db.js';
 import { importWorkspace } from '../lib/repository.js';
 
 try {
+  useOperatorDatabase();
   await importWorkspace(localWorkspace(),seed());
   console.log('Created fictional local-demo workspace. Existing workspaces are never overwritten by this command.');
 } catch {

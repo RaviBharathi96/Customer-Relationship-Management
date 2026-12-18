@@ -1,6 +1,6 @@
 # Kinlo — concept 01
 
-Original vector artwork for review. The application has NOT been renamed or restyled.
+Approved original vector artwork. The Kinlo name, logo and indigo–lavender palette are now applied to the web application. `preview.html` and the presentation board retain the original concept-stage labels as an archive of the approval preview; runtime assets live in `public/brand/`.
 
 ## Files
 

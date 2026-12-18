@@ -1,8 +1,9 @@
 import { test, expect } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
-import { register, createWorkspaceUI, cleanupUsers, password } from './helpers.js';
+import { register, createWorkspaceUI, cleanupUsers, password, resetAuthRateWindow } from './helpers.js';
 
 const ids=[];
+test.beforeEach(async()=>{await resetAuthRateWindow();});
 test.afterAll(async()=>{await cleanupUsers(ids);});
 test('authenticated sessions, invitations, server-enforced roles and tenant boundaries',async({page,browser})=>{
   test.setTimeout(90000);
@@ -52,6 +53,9 @@ test('authenticated sessions, invitations, server-enforced roles and tenant boun
     await viewerPage.goto('/customers');
     await expect(viewerPage.getByText(secret,{exact:true})).toBeVisible();
     await expect(viewerPage.locator('#new').getByRole('button',{name:'Add customer'})).toBeDisabled();
+    expect((await viewerPage.request.get('/api/workspace/export')).status()).toBe(403);
+    expect((await viewerPage.request.get('/api/desktop',{params:{workspace:workspaceId}})).status()).toBe(200);
+    expect((await viewerPage.request.post('/api/desktop',{headers:{Origin:replayHeaders.Origin},data:{action:'create',workspaceId,kind:'companies',input:{name:'Viewer must not write'}}})).status()).toBe(403);
     // Replay the ADMIN'S actual server-action POST with a VIEWER'S session.
     const denied=await viewerPage.request.post('/customers',{headers:replayHeaders,data:payload});
     expect(denied.status()).toBeGreaterThanOrEqual(400);
@@ -104,5 +108,22 @@ test('authenticated sessions, invitations, server-enforced roles and tenant boun
       statuses.push(response.status());
     }
     expect(statuses).toContain(429);
+    // Export and irreversible deletion require admin access and a fresh password check.
+    await page.goto('/settings');
+    const exported=await page.request.get('/api/workspace/export');
+    expect(exported.status()).toBe(200);
+    const archive=await exported.json();
+    expect(archive.companies.some(c=>c.id===companyId)).toBe(true);
+    expect(archive.auth_sessions).toBeUndefined();
+    await page.getByText('Permanently delete this workspace',{exact:true}).click();
+    await page.getByLabel('Type the exact workspace name: Private team').fill('Private team');
+    await page.getByLabel('Confirm your current password').fill('Wrong-password-123!');
+    await page.getByRole('button',{name:'Permanently delete workspace',exact:true}).click();
+    await expect(page.locator('.form-error')).toContainText('Deletion refused');
+    await page.getByLabel('Type the exact workspace name: Private team').fill('Private team');
+    await page.getByLabel('Confirm your current password').fill(password);
+    await page.getByRole('button',{name:'Permanently delete workspace',exact:true}).click();
+    await expect(page).toHaveURL(/\/onboarding$/);
+    await expect(page.getByText('Private team',{exact:true})).toHaveCount(0);
   } finally {await viewerContext.close();await otherContext.close();}
 });

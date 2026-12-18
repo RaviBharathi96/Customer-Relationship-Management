@@ -2,8 +2,9 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "https://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-    <key>CFBundleName</key><string>Relay</string>
-    <key>CFBundleDisplayName</key><string>Relay</string>
+    <key>CFBundleName</key><string>Kinlo</string>
+    <key>CFBundleDisplayName</key><string>Kinlo</string>
+    <key>CFBundleIconFile</key><string>Kinlo</string>
     <key>CFBundleIdentifier</key><string>com.relaycrm.desktop</string>
     <key>CFBundleExecutable</key><string>Relay</string>
     <key>CFBundlePackageType</key><string>APPL</string>
@@ -11,14 +12,5 @@
     <key>CFBundleVersion</key><string>1</string>
     <key>LSMinimumSystemVersion</key><string>14.0</string>
     <key>LSApplicationCategoryType</key><string>public.app-category.business</string>
-    <key>NSAppTransportSecurity</key>
-    <dict>
-        <key>NSAllowsLocalNetworking</key><true/>
-        <key>NSExceptionDomains</key>
-        <dict>
-            <key>127.0.0.1</key>
-            <dict><key>NSExceptionAllowsInsecureHTTPLoads</key><true/></dict>
-        </dict>
-    </dict>
 </dict>
 </plist>

@@ -1,0 +1,29 @@
+{
+  email {$ACME_EMAIL}
+  log default {
+    format filter {
+      wrap json
+      fields {
+        request delete
+        resp_headers delete
+      }
+    }
+  }
+}
+{$KINLO_HOST} {
+  request_body {
+    max_size 1MB
+  }
+  header -Server
+  reverse_proxy app:3000 {
+    header_up Host {$KINLO_HOST}
+    header_up X-Forwarded-Host {$KINLO_HOST}
+    header_up X-Forwarded-Proto https
+    header_up X-Forwarded-For {remote_host}
+    header_up X-Kinlo-Client-IP {remote_host}
+    header_up X-Kinlo-Proxy-Token {$KINLO_PROXY_TOKEN}
+    header_up -X-Real-IP
+    header_up -CF-Connecting-IP
+  }
+  # Access logging intentionally omitted: auth URLs may contain recovery tokens.
+}

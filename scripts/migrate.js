@@ -1,7 +1,7 @@
 import { readdir, readFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { transaction, closeDatabase } from '../lib/db.js';
+import { transaction, closeDatabase, useOperatorDatabase } from '../lib/db.js';
 
 export async function migrate() {
   const dir=new URL('../db/migrations/',import.meta.url);
@@ -23,7 +23,7 @@ export async function migrate() {
   });
 }
 if(process.argv[1]===fileURLToPath(import.meta.url)) {
-  try { await migrate(); console.log('Database migrations are current.'); }
+  try { useOperatorDatabase(); await migrate(); console.log('Database migrations are current.'); }
   catch { console.error('Migration failed. Check database access and migration integrity; database error details are not logged.'); process.exitCode=1; }
   finally { await closeDatabase(); }
 }

@@ -44,12 +44,6 @@ struct AuthReply: Decodable { let token: String? }
 struct Accepted: Decodable {} // Auth and CRM write endpoints return different success fields.
 private struct Message: Decodable { let message: String }
 
-struct RelayError: LocalizedError {
-    let message: String
-    let status: Int
-    var errorDescription: String? { message }
-}
-
 private final class NoRedirects: NSObject, URLSessionTaskDelegate {
     func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
                     newRequest request: URLRequest, completionHandler: @escaping @Sendable (URLRequest?) -> Void) {
@@ -58,12 +52,14 @@ private final class NoRedirects: NSObject, URLSessionTaskDelegate {
 }
 
 @MainActor final class RelayAPI {
-    static let origin = "http://127.0.0.1:3000"
-    private static let baseURL = URL(string: origin)!
     private let session: URLSession = {
         let config = URLSessionConfiguration.ephemeral
         config.requestCachePolicy = .reloadIgnoringLocalCacheData
         config.urlCache = nil
+        config.urlCredentialStorage = nil
+        config.tlsMinimumSupportedProtocolVersion = .TLSv12
+        config.httpMaximumConnectionsPerHost = 4
+        config.timeoutIntervalForResource = 30
         config.timeoutIntervalForRequest = 20
         return URLSession(configuration: config, delegate: NoRedirects(), delegateQueue: nil)
     }()
@@ -81,7 +77,14 @@ private final class NoRedirects: NSObject, URLSessionTaskDelegate {
         return try await request(name == nil ? "/api/auth/sign-in/email" : "/api/auth/sign-up/email", body: body)
     }
 
+    func clearLocalSession() {
+        if let storage = session.configuration.httpCookieStorage {
+            for cookie in storage.cookies ?? [] { storage.deleteCookie(cookie) }
+        }
+    }
+
     func signOut() async throws {
+        defer { clearLocalSession() }
         let _: Accepted = try await request("/api/auth/sign-out", body: [:])
     }
 
@@ -97,25 +100,26 @@ private final class NoRedirects: NSObject, URLSessionTaskDelegate {
     }
 
     private func request<T: Decodable>(_ path: String, query: [URLQueryItem] = [], body: [String: Any]? = nil) async throws -> T {
-        var url = URLComponents(url: Self.baseURL, resolvingAgainstBaseURL: false)!
+        let endpoint = try APIEndpoint.configured()
+        var url = URLComponents(url: endpoint.url, resolvingAgainstBaseURL: false)!
         url.path = path
         if !query.isEmpty { url.queryItems = query }
         var request = URLRequest(url: url.url!)
         request.setValue("application/json", forHTTPHeaderField: "Accept")
         if let body {
             request.httpMethod = "POST"
-            request.setValue(Self.origin, forHTTPHeaderField: "Origin")
+            request.setValue(endpoint.origin, forHTTPHeaderField: "Origin")
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
             request.httpBody = try JSONSerialization.data(withJSONObject: body)
         }
         let (data, response) = try await session.data(for: request)
         guard let http = response as? HTTPURLResponse else { throw URLError(.badServerResponse) }
         guard (200..<300).contains(http.statusCode) else {
-            let fallback = http.statusCode == 404 ? "Update and restart the local Relay backend." : "Relay returned an unexpected response."
+            let fallback = http.statusCode == 404 ? "The Kinlo API endpoint is unavailable. Contact your administrator." : "Kinlo returned an unexpected response."
             let message = (try? JSONDecoder().decode(Message.self, from: data))?.message ?? fallback
             throw RelayError(message: message, status: http.statusCode)
         }
         do { return try JSONDecoder().decode(T.self, from: data) }
-        catch { throw RelayError(message: "The local Relay backend sent an unexpected response.", status: 0) }
+        catch { throw RelayError(message: "The Kinlo API sent an unexpected response.", status: 0) }
     }
 }

@@ -1,0 +1,14 @@
+node_modules
+.next*
+.git
+.env
+.env.*
+.secrets
+.data
+backups
+test-results
+playwright-report
+desktop
+design
+*.dump
+*.age

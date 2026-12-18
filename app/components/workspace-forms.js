@@ -1,6 +1,6 @@
 'use client';
 import { useActionState, useEffect, useState } from 'react';
-import { newWorkspace, invite, joinWorkspace, updateMember, cancelInvitation } from '../workspace-actions.js';
+import { newWorkspace, invite, joinWorkspace, updateMember, cancelInvitation, removeWorkspace } from '../workspace-actions.js';
 
 function Status({state}) {return <>{state?.error&&<p role="alert" className="form-error">{state.error}</p>}{state?.message&&<p role="status">{state.message}</p>}{state?.link&&<label>Private development invitation link<input readOnly value={state.link} onFocus={e=>e.target.select()}/></label>}</>;}
 export function NewWorkspaceForm() {
@@ -20,6 +20,10 @@ export function JoinForm() {
 export function MemberForm({member}) {
   const [state,action,pending]=useActionState(updateMember,null);
   return <form action={action} className="stack"><input type="hidden" name="userId" value={member.id}/><div className="inline"><select name="role" defaultValue={member.role} aria-label={'Role for '+member.email}><option value="admin">Admin</option><option value="member">Member</option><option value="viewer">Viewer</option><option value="remove">Remove from workspace</option></select><button className="button secondary" disabled={pending}>Update membership</button></div><Status state={state}/></form>;
+}
+export function DeleteWorkspaceForm({workspaceName}) {
+  const [state,action,pending]=useActionState(removeWorkspace,null);
+  return <form action={action} className="stack"><p>This permanently removes this workspace’s CRM records, invitations and memberships. Backups expire separately under the retention policy. Your account and other workspaces remain.</p><label>Type the exact workspace name: {workspaceName}<input name="confirmation" required autoComplete="off"/></label><label>Confirm your current password<input type="password" name="password" required minLength={12} maxLength={128} autoComplete="current-password"/></label><Status state={state}/><button className="button secondary" disabled={pending}>{pending?'Deleting…':'Permanently delete workspace'}</button></form>;
 }
 export function RevokeForm({id}) {
   const [state,action,pending]=useActionState(cancelInvitation,null);

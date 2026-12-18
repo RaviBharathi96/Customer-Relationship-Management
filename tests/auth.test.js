@@ -10,7 +10,10 @@ import { auth } from '../lib/auth.js';
 const testURL=process.env.TEST_DATABASE_URL;
 if(!testURL || !new URL(testURL).pathname.endsWith('_test') || new URL(testURL).pathname===new URL(process.env.DATABASE_URL||testURL).pathname) throw new Error('Unsafe test database');
 process.env.DATABASE_URL=testURL;
+process.env.AUTH_DATABASE_URL=process.env.TEST_AUTH_DATABASE_URL||testURL;
 const base='http://127.0.0.1:3102';
+// Isolate this run from surviving database rate-limit counters in earlier runs.
+const testIp='2001:db8:'+randomBytes(2).toString('hex')+':'+randomBytes(2).toString('hex')+'::1';
 const email='auth-'+randomUUID()+'@example.test';
 const messages=[];
 const smtp=new SMTPServer({authOptional:true,disabledCommands:['AUTH','STARTTLS'],logger:false,onData(stream,_session,callback){
@@ -18,7 +21,7 @@ const smtp=new SMTPServer({authOptional:true,disabledCommands:['AUTH','STARTTLS'
 }});
 function cookieHeader(response) {return response.headers.getSetCookie().map(v=>v.split(';')[0]).join('; ');}
 async function request(path,body,cookie) {
-  return auth().handler(new Request(new URL(path,base),{method:body?'POST':'GET',headers:{Origin:base,...(body?{'Content-Type':'application/json'}:{}),...(cookie?{cookie}:{})},...(body?{body:JSON.stringify(body)}:{})}));
+  return auth().handler(new Request(new URL(path,base),{method:body?'POST':'GET',headers:{Origin:base,'x-forwarded-for':testIp,...(body?{'Content-Type':'application/json'}:{}),...(cookie?{cookie}:{})},...(body?{body:JSON.stringify(body)}:{})}));
 }
 test('verified-email signup and password recovery work through SMTP and revoke previous sessions',async()=>{
   await new Promise(resolve=>smtp.listen(0,'127.0.0.1',resolve));
@@ -36,19 +39,36 @@ test('verified-email signup and password recovery work through SMTP and revoke p
     const unverified=await request('/api/auth/sign-in/email',{email,password});
     assert.equal(unverified.status,403);
     assert.equal(messages.length,1);
-    const verification=messages[0].text.match(/https?:\/\/[^\s]+/)[0];
+    const unknown=await request('/api/auth/send-verification-email',{email:'unknown-'+randomUUID()+'@example.test',callbackURL:'/login'});
+    assert.equal(unknown.status,200);
+    assert.equal(messages.length,1);
+    const resent=await request('/api/auth/send-verification-email',{email,callbackURL:'/login'});
+    assert.equal(resent.status,200);
+    assert.deepEqual(await resent.json(),await unknown.json());
+    assert.equal(messages.length,2);
+    const verification=messages[1].text.match(/https?:\/\/[^\s]+/)[0];
+    const invalid=new URL(verification);
+    invalid.searchParams.set('token','not-a-verification-token');
+    const refused=await request(invalid);
+    assert.equal(refused.status,302);
+    assert.equal(new URL(refused.headers.get('location'),base).searchParams.get('error'),'INVALID_TOKEN');
     const verified=await request(verification);
-    assert.ok([200,302].includes(verified.status));
+    assert.equal(verified.status,302);
+    assert.equal(new URL(verified.headers.get('location'),base).pathname,'/login');
+    assert.ok(!cookieHeader(verified).includes('session_token'));
     const signedIn=await request('/api/auth/sign-in/email',{email,password});
     assert.equal(signedIn.status,200);
     const cookies=cookieHeader(signedIn);
     assert.ok(cookies.includes('session_token'));
     const session=await (await request('/api/auth/get-session',null,cookies)).json();
     assert.equal(session.user.emailVerified,true);
+    assert.equal((await request('/api/auth/send-verification-email',{email,callbackURL:'/login'})).status,200);
+    assert.equal((await request('/api/auth/send-verification-email',{email,callbackURL:'/login'})).status,429);
+    assert.equal(messages.length,2);
     const reset=await request('/api/auth/request-password-reset',{email,redirectTo:base+'/reset-password'});
     assert.equal(reset.status,200);
-    assert.equal(messages.length,2);
-    const resetURL=messages[1].text.match(/https?:\/\/[^\s]+/)[0];
+    assert.equal(messages.length,3);
+    const resetURL=messages[2].text.match(/https?:\/\/[^\s]+/)[0];
     const redirect=await request(resetURL);
     assert.equal(redirect.status,302);
     const token=new URL(redirect.headers.get('location'),base).searchParams.get('token');

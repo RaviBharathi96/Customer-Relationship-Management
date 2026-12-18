@@ -1,8 +1,10 @@
 'use server';
 import { revalidatePath } from 'next/cache';
+import { headers,cookies } from 'next/headers';
+import { auth } from '../lib/auth.js';
 import { redirect } from 'next/navigation';
 import { requireUser, requestContext, selectWorkspaceCookie } from '../lib/session.js';
-import { createWorkspace, listWorkspaces, inviteMember, acceptInvitation, changeMember, revokeInvitation, AccessDenied } from '../lib/access.js';
+import { createWorkspace, listWorkspaces, inviteMember, acceptInvitation, changeMember, revokeInvitation, AccessDenied, withMembership, sensitiveBudget, deleteForUser } from '../lib/access.js';
 import { sendMail } from '../lib/mail.js';
 
 const val=(f,k)=>String(f.get(k)||'').trim();
@@ -48,6 +50,20 @@ export async function updateMember(_state,form) {
   try {await changeMember(user.id,workspaceId,val(form,'userId'),val(form,'role'));}
   catch(error) {return {error:errorMessage(error)};}
   revalidatePath('/settings'); return {message:'Membership updated.'};
+}
+export async function removeWorkspace(_state,form) {
+  const {user,workspaceId}=await requestContext();
+  try {
+    await withMembership(user.id,workspaceId,'admin',async()=>{});
+    await sensitiveBudget(user.id);
+    const password=String(form.get('password')||'');
+    if(password.length<12||password.length>128) throw new AccessDenied();
+    const result=await auth().api.verifyPassword({headers:await headers(),body:{password}});
+    if(!result.status) throw new AccessDenied();
+    await deleteForUser(user.id,workspaceId,val(form,'confirmation'));
+  } catch {return {error:'Deletion refused. Check your password, exact workspace name, admin permission, and retry budget.'};}
+  (await cookies()).delete('relay-workspace');
+  revalidatePath('/','layout');redirect('/onboarding');
 }
 export async function cancelInvitation(_state,form) {
   const {user,workspaceId}=await requestContext();
